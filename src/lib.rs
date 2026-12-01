@@ -5,7 +5,7 @@ use tokio::{
 
 use crate::{
     ServerError::IOError,
-    http::{Request, Response},
+    http::{HttpParseError, Request, Response},
     router::Router,
 };
 
@@ -24,6 +24,7 @@ pub struct Server<'a> {
 #[derive(Debug)]
 pub enum ServerError {
     IOError(io::Error),
+    ParseError(HttpParseError),
 }
 
 impl From<io::Error> for ServerError {
@@ -44,9 +45,13 @@ impl<'a> Server<'a> {
         loop {
             if let Ok((mut socket, _)) = listener.accept().await {
                 let data = self.read_sock(&mut socket).await;
+
                 let response = match data {
-                    Ok(data) => self.process(data).await,
-                    Err(_) => None,
+                    Ok(request) => self.process(request).await,
+                    Err(e) => {
+                        println!("{e:?}");
+                        None
+                    }
                 };
 
                 if let Some(response) = response {
@@ -59,23 +64,17 @@ impl<'a> Server<'a> {
         }
     }
 
-    pub async fn process(&self, data: String) -> Option<Response<'_>> {
-        let request = Request::parse(data);
-
+    pub async fn process(&self, request: Request) -> Option<Response<'_>> {
         // TODOS:
         // - Add middleware here
 
-        if let Ok(req) = request {
-            let response = self.router.route(req);
-            Some(response)
-        } else {
-            None
-        }
+        let response = self.router.route(request);
+        Some(response)
     }
 
-    pub async fn read_sock(&self, socket: &mut TcpStream) -> Result<String, ServerError> {
+    pub async fn read_sock(&self, socket: &mut TcpStream) -> Result<Request, ServerError> {
         let mut reader = BufReader::new(socket);
-        let mut request = Vec::new();
+        let mut header = Vec::new();
 
         loop {
             let mut line = String::new();
@@ -89,10 +88,14 @@ impl<'a> Server<'a> {
                 break;
             }
 
-            request.push(line);
+            header.push(line);
         }
 
-        Ok(request.join(""))
+        let request = Request::parse(header.join(""), &mut reader)
+            .await
+            .map_err(|e| ServerError::ParseError(e))?;
+
+        Ok(request)
     }
 
     pub async fn respond(&self) {}

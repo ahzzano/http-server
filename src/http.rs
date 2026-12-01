@@ -1,6 +1,11 @@
 use std::collections::HashMap;
 
-use crate::http::HttpParseError::{MalformedRequestLine, UnknownMethod};
+use tokio::{
+    io::{self, AsyncReadExt, BufReader},
+    net::TcpStream,
+};
+
+use crate::http::HttpParseError::{InvalidContentSize, MalformedRequestLine, UnknownMethod};
 
 pub enum HttpStatus {
     Ok,                  // 200
@@ -230,6 +235,10 @@ pub enum HttpParseError {
     NoParams(String),
     UnknownMethod,
     MalformedRequestLine,
+    NoContentLength,
+    InvalidContentSize,
+    SizeTooBig,
+    ReadError(io::Error),
 }
 
 #[derive(Debug)]
@@ -239,11 +248,16 @@ pub struct Request {
     query: HashMap<String, String>,
     http_version: String,
     headers: HashMap<String, String>,
+    body: Vec<u8>,
 }
 
 impl Request {
     pub fn method(&self) -> &HttpMethod {
         &self.method
+    }
+
+    pub fn body(&self) -> &Vec<u8> {
+        &self.body
     }
 
     pub fn path(&self) -> &str {
@@ -262,7 +276,10 @@ impl Request {
         self.headers.get(key)
     }
 
-    pub fn parse(header: String) -> Result<Self, HttpParseError> {
+    pub async fn parse(
+        header: String,
+        reader: &mut BufReader<&mut TcpStream>,
+    ) -> Result<Self, HttpParseError> {
         let (http_request, header_string) =
             header.split_once("\r\n").ok_or(MalformedRequestLine)?;
 
@@ -285,11 +302,32 @@ impl Request {
         let headers: HashMap<String, String> = header_string
             .split("\r\n")
             .filter_map(|l| l.split_once(":"))
-            .map(|(k, v)| (k.trim(), v.trim()))
-            .map(|(k, v)| (String::from(k), String::from(v)))
+            .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim()))
+            .map(|(k, v)| (k, String::from(v)))
             .collect();
 
-        Ok(Request {
+        if !headers.contains_key("content-length") {
+            return Ok(Self {
+                body: Vec::new(),
+                method: HttpMethod::try_from(method.to_string()).unwrap(),
+                path,
+                http_version: http_version.to_string(),
+                headers,
+                query,
+            });
+        }
+
+        let length = headers
+            .get("content-length")
+            .ok_or(HttpParseError::NoContentLength)?
+            .parse()
+            .map_err(|_| InvalidContentSize)?;
+
+        let mut buffer: Vec<u8> = vec![0; length];
+        let _ = reader.read_exact(&mut buffer).await;
+
+        Ok(Self {
+            body: buffer,
             method: HttpMethod::try_from(method.to_string()).unwrap(),
             path,
             http_version: http_version.to_string(),

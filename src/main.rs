@@ -8,11 +8,18 @@ use http_server::http::Request;
 use http_server::http::Response;
 use http_server::http::TextType;
 use http_server::router::Router;
+use serde::Deserialize;
+
+#[derive(serde::Serialize, Deserialize, Debug)]
+struct Point {
+    x: i32,
+    y: i32,
+}
 
 #[tokio::main]
 async fn main() {
     let server_config = ServerConfig {
-        host: String::from("127.0.0.1:6379"),
+        host: String::from("127.0.0.1:6370"),
     };
 
     let mut router = Router::new();
