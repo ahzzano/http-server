@@ -1,9 +1,15 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, convert::Infallible};
 
 use crate::http::{HttpMethod, HttpStatus, Request, Response};
 
 pub trait IntoResponse {
     fn into_response(self) -> Response<'static>;
+}
+
+impl IntoResponse for Infallible {
+    fn into_response(self) -> Response<'static> {
+        match self {}
+    }
 }
 
 type Handler<'a, E> = fn(Request) -> Result<Response<'a>, E>;

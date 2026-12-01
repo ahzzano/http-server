@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use http_server::Server;
 use http_server::ServerConfig;
 use http_server::http::ContentType;
@@ -5,7 +7,6 @@ use http_server::http::HttpStatus;
 use http_server::http::Request;
 use http_server::http::Response;
 use http_server::http::TextType;
-use http_server::router::IntoResponse;
 use http_server::router::Router;
 
 #[tokio::main]
@@ -22,19 +23,7 @@ async fn main() {
     http_server.run().await;
 }
 
-struct Never {}
-
-impl IntoResponse for Never {
-    fn into_response(self) -> Response<'static> {
-        Response::builder()
-            .body("Hello World!")
-            .status_code(HttpStatus::Ok)
-            .content_type(ContentType::Text(TextType::HTML))
-            .to_response()
-    }
-}
-
-fn index(_request: Request) -> Result<Response<'static>, Never> {
+fn index(_request: Request) -> Result<Response<'static>, Infallible> {
     Ok(Response::builder()
         .body("Hello World!")
         .status_code(HttpStatus::Ok)
