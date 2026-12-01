@@ -2,5 +2,7 @@
 Basic HTTP Server implementation in Rust using tokio that can function as a minimal backend server
 
 # Scope
-- [ ] Implement request and response parsing
-- [ ] Implement basic HTTP Methods
+- [ ] Implement basic CRUD operations 
+- [x] Implement request and response parsing
+- [x] Implement basic HTTP Methods
+- [x] Implement basic HTTP routing
