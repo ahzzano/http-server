@@ -254,6 +254,14 @@ impl HttpRequest {
         &self.http_version
     }
 
+    pub fn get_query_param(&self, key: &String) -> Option<&String> {
+        self.query.get(key)
+    }
+
+    pub fn get_header(&self, key: &String) -> Option<&String> {
+        self.headers.get(key)
+    }
+
     pub fn parse(header: String) -> Result<Self, HttpParseError> {
         let (http_request, header_string) =
             header.split_once("\r\n").ok_or(MalformedRequestLine)?;
