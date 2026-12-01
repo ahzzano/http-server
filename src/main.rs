@@ -1,12 +1,30 @@
 use http_server::Server;
 use http_server::ServerConfig;
+use http_server::http::ContentType;
+use http_server::http::HttpStatus;
+use http_server::http::Request;
+use http_server::http::Response;
+use http_server::http::TextType;
+use http_server::router::Router;
 
 #[tokio::main]
 async fn main() {
     let server_config = ServerConfig {
         host: String::from("127.0.0.1:6379"),
     };
-    let http_server = Server::new(&server_config);
+
+    let mut router = Router::new();
+    router.get("/", index);
+
+    let http_server = Server::new(&server_config, router);
 
     http_server.run().await;
+}
+
+fn index(_request: Request) -> Response<'static> {
+    Response::builder()
+        .body("Hello World!")
+        .status_code(HttpStatus::Ok)
+        .content_type(ContentType::Text(TextType::HTML))
+        .to_response()
 }

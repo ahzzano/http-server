@@ -201,7 +201,7 @@ impl<'a> ResponseBuilder<'a> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum HttpMethod {
     GET,
     POST,
@@ -233,7 +233,7 @@ pub enum HttpParseError {
 }
 
 #[derive(Debug)]
-pub struct HttpRequest {
+pub struct Request {
     method: HttpMethod,
     path: String,
     query: HashMap<String, String>,
@@ -241,12 +241,12 @@ pub struct HttpRequest {
     headers: HashMap<String, String>,
 }
 
-impl HttpRequest {
+impl Request {
     pub fn method(&self) -> &HttpMethod {
         &self.method
     }
 
-    pub fn path(&self) -> &String {
+    pub fn path(&self) -> &str {
         &self.path
     }
 
@@ -267,8 +267,9 @@ impl HttpRequest {
             header.split_once("\r\n").ok_or(MalformedRequestLine)?;
 
         let (method, rest) = http_request.split_once(' ').ok_or(MalformedRequestLine)?;
-        let (target, rest) = rest.split_once(' ').ok_or(MalformedRequestLine)?;
-        let (http_version, _) = rest.split_once(' ').ok_or(MalformedRequestLine)?;
+        let (target, http_version) = rest.split_once(' ').ok_or(MalformedRequestLine)?;
+
+        println!("{header}");
 
         let (path, query) = match target.split_once("?") {
             Some((p, q)) => (
@@ -288,7 +289,7 @@ impl HttpRequest {
             .map(|(k, v)| (String::from(k), String::from(v)))
             .collect();
 
-        Ok(HttpRequest {
+        Ok(Request {
             method: HttpMethod::try_from(method.to_string()).unwrap(),
             path,
             http_version: http_version.to_string(),

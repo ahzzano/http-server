@@ -5,10 +5,12 @@ use tokio::{
 
 use crate::{
     ServerError::IOError,
-    http::{ContentType, HttpRequest, HttpStatus, Response, TextType},
+    http::{Request, Response},
+    router::Router,
 };
 
 pub mod http;
+pub mod router;
 
 pub struct ServerConfig {
     pub host: String,
@@ -16,6 +18,7 @@ pub struct ServerConfig {
 
 pub struct Server<'a> {
     config: &'a ServerConfig,
+    router: Router<'a>,
 }
 
 #[derive(Debug)]
@@ -30,8 +33,8 @@ impl From<io::Error> for ServerError {
 }
 
 impl<'a> Server<'a> {
-    pub fn new(config: &'a ServerConfig) -> Self {
-        Server { config }
+    pub fn new(config: &'a ServerConfig, router: Router<'a>) -> Self {
+        Server { config, router }
     }
 
     pub async fn run(&self) {
@@ -47,27 +50,27 @@ impl<'a> Server<'a> {
                 };
 
                 if let Some(response) = response {
-                    let _ = socket.write_all(&response.as_bytes().as_slice()).await;
+                    let res = socket.write_all(&response.as_bytes().as_slice()).await;
+                    if let Err(e) = res {
+                        println!("Error: {e:?}");
+                    }
                 }
             }
         }
     }
 
     pub async fn process(&self, data: String) -> Option<Response<'_>> {
-        let _request = HttpRequest::parse(data);
+        let request = Request::parse(data);
 
         // TODOS:
         // - Add middleware here
-        // - map to route from here
 
-        let body = "Hello World!";
-        let res = Response::builder()
-            .status_code(HttpStatus::Ok)
-            .body(body)
-            .content_type(ContentType::Text(TextType::HTML))
-            .to_response();
-
-        Some(res)
+        if let Ok(req) = request {
+            let response = self.router.route(req);
+            Some(response)
+        } else {
+            None
+        }
     }
 
     pub async fn read_sock(&self, socket: &mut TcpStream) -> Result<String, ServerError> {
