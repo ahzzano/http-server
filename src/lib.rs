@@ -50,7 +50,7 @@ impl<'a> Server<'a> {
                 };
 
                 if let Some(response) = response {
-                    let res = socket.write_all(&response.as_bytes().as_slice()).await;
+                    let res = socket.write_all(response.as_bytes().as_slice()).await;
                     if let Err(e) = res {
                         println!("Error: {e:?}");
                     }
