@@ -40,7 +40,7 @@ impl<'a> Router<'a> {
 
         let route = self.routes.get(path);
 
-        let response = match route {
+        match route {
             Some((method, handler)) if method == request.method() => handler(request),
             Some(_) => Response::builder()
                 .status_code(HttpStatus::NotImplemented)
@@ -48,8 +48,6 @@ impl<'a> Router<'a> {
             None => Response::builder()
                 .status_code(HttpStatus::NotFound)
                 .to_response(),
-        };
-
-        response
+        }
     }
 }
