@@ -242,6 +242,18 @@ pub struct HttpRequest {
 }
 
 impl HttpRequest {
+    pub fn method(&self) -> &HttpMethod {
+        &self.method
+    }
+
+    pub fn path(&self) -> &String {
+        &self.path
+    }
+
+    pub fn http_version(&self) -> &String {
+        &self.http_version
+    }
+
     pub fn parse(header: String) -> Result<Self, HttpParseError> {
         let (http_request, header_string) =
             header.split_once("\r\n").ok_or(MalformedRequestLine)?;
