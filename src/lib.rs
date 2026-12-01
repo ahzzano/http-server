@@ -64,7 +64,7 @@ impl<'a> Server<'a> {
         }
     }
 
-    pub async fn process(&self, request: Request) -> Option<Response<'_>> {
+    pub async fn process(&self, request: Request) -> Option<Response> {
         // TODOS:
         // - Add middleware here
 

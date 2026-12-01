@@ -144,14 +144,14 @@ impl ApplicationType {
     }
 }
 
-pub struct Response<'a> {
+pub struct Response {
     status_code: HttpStatus,
     content_type: ContentType,
-    body: &'a str,
+    body: String,
 }
 
-impl<'a> Response<'a> {
-    pub fn as_bytes(&'a self) -> Vec<u8> {
+impl Response {
+    pub fn as_bytes(self) -> Vec<u8> {
         let status_code: String = (&self.status_code).into();
         format!(
             "HTTP/1.1 {}\r\n\
@@ -167,25 +167,25 @@ impl<'a> Response<'a> {
         .into_bytes()
     }
 
-    pub fn builder() -> ResponseBuilder<'a> {
+    pub fn builder() -> ResponseBuilder {
         ResponseBuilder::default()
     }
 }
 
 #[derive(Default)]
-pub struct ResponseBuilder<'a> {
+pub struct ResponseBuilder {
     status_code: Option<HttpStatus>,
-    body: Option<&'a str>,
+    body: Option<String>,
     content_type: Option<ContentType>,
 }
 
-impl<'a> ResponseBuilder<'a> {
+impl ResponseBuilder {
     pub fn status_code(mut self, code: HttpStatus) -> Self {
         self.status_code = Some(code);
         self
     }
 
-    pub fn body(mut self, body: &'a str) -> Self {
+    pub fn body(mut self, body: String) -> Self {
         self.body = Some(body);
         self
     }
@@ -195,10 +195,10 @@ impl<'a> ResponseBuilder<'a> {
         self
     }
 
-    pub fn to_response(self) -> Response<'a> {
+    pub fn to_response(self) -> Response {
         Response {
             status_code: self.status_code.unwrap_or(HttpStatus::Accepted),
-            body: self.body.unwrap_or(""),
+            body: self.body.unwrap_or(String::new()),
             content_type: self
                 .content_type
                 .unwrap_or(ContentType::Text(TextType::Plain)),

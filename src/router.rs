@@ -3,17 +3,17 @@ use std::{collections::HashMap, convert::Infallible};
 use crate::http::{HttpMethod, HttpStatus, Request, Response};
 
 pub trait IntoResponse {
-    fn into_response(self) -> Response<'static>;
+    fn into_response(self) -> Response;
 }
 
 impl IntoResponse for Infallible {
-    fn into_response(self) -> Response<'static> {
+    fn into_response(self) -> Response {
         match self {}
     }
 }
 
-type Handler<'a, E> = fn(Request) -> Result<Response<'a>, E>;
-type BoxedHandler<'a> = Box<dyn Fn(Request) -> Response<'a>>;
+type Handler<'a, E> = fn(Request) -> Result<Response, E>;
+type BoxedHandler<'a> = Box<dyn Fn(Request) -> Response>;
 
 #[derive(Default)]
 pub struct Router<'a> {
@@ -77,7 +77,7 @@ impl<'a> Router<'a> {
         self.insert(route, HttpMethod::DELETE, handler);
     }
 
-    pub fn route(&self, request: Request) -> Response<'a> {
+    pub fn route(&self, request: Request) -> Response {
         let path = request.path();
 
         let route = self.routes.get(path);

@@ -2,11 +2,13 @@ use std::convert::Infallible;
 
 use http_server::Server;
 use http_server::ServerConfig;
+use http_server::http::ApplicationType;
 use http_server::http::ContentType;
 use http_server::http::HttpStatus;
 use http_server::http::Request;
 use http_server::http::Response;
 use http_server::http::TextType;
+use http_server::router::IntoResponse;
 use http_server::router::Router;
 use serde::Deserialize;
 
@@ -24,16 +26,42 @@ async fn main() {
 
     let mut router = Router::new();
     router.get("/", index);
+    router.get("/p1", point1);
 
     let http_server = Server::new(&server_config, router);
 
     http_server.run().await;
 }
 
-fn index(_request: Request) -> Result<Response<'static>, Infallible> {
+fn index(_request: Request) -> Result<Response, Infallible> {
     Ok(Response::builder()
-        .body("Hello World!")
+        .body(String::from("Hello World!"))
         .status_code(HttpStatus::Ok)
         .content_type(ContentType::Text(TextType::HTML))
         .to_response())
+}
+
+enum ApiError {
+    JsonError(serde_json::Error),
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        Response::builder()
+            .body(String::from("lmao"))
+            .status_code(HttpStatus::InternalServerError)
+            .to_response()
+    }
+}
+
+fn point1(_request: Request) -> Result<Response, ApiError> {
+    let point = Point { x: 1, y: 10 };
+    let json = serde_json::to_string(&point).map_err(|e| ApiError::JsonError(e))?;
+    let response = Response::builder()
+        .body(json)
+        .status_code(HttpStatus::Ok)
+        .content_type(ContentType::Application(ApplicationType::JSON))
+        .to_response();
+
+    Ok(response)
 }
