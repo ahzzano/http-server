@@ -5,6 +5,7 @@ use http_server::http::HttpStatus;
 use http_server::http::Request;
 use http_server::http::Response;
 use http_server::http::TextType;
+use http_server::router::IntoResponse;
 use http_server::router::Router;
 
 #[tokio::main]
@@ -21,10 +22,22 @@ async fn main() {
     http_server.run().await;
 }
 
-fn index(_request: Request) -> Response<'static> {
-    Response::builder()
+struct Never {}
+
+impl IntoResponse for Never {
+    fn into_response(self) -> Response<'static> {
+        Response::builder()
+            .body("Hello World!")
+            .status_code(HttpStatus::Ok)
+            .content_type(ContentType::Text(TextType::HTML))
+            .to_response()
+    }
+}
+
+fn index(_request: Request) -> Result<Response<'static>, Never> {
+    Ok(Response::builder()
         .body("Hello World!")
         .status_code(HttpStatus::Ok)
         .content_type(ContentType::Text(TextType::HTML))
-        .to_response()
+        .to_response())
 }
