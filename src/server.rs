@@ -121,12 +121,12 @@ impl<'a> Server {
         }
     }
 
-    pub async fn process(&self, request: Request) -> Option<Response> {
+    async fn process(&self, request: Request) -> Option<Response> {
         let response = self.router.route(request).await;
         Some(response)
     }
 
-    pub async fn read_sock<R>(&self, reader: &mut R) -> Result<Option<Request>, ServerError>
+    async fn read_sock<R>(&self, reader: &mut R) -> Result<Option<Request>, ServerError>
     where
         R: AsyncBufRead + Unpin,
     {
