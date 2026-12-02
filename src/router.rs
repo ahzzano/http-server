@@ -1,3 +1,5 @@
+use std::pin::Pin;
+use std::sync::Arc;
 use std::{collections::HashMap, convert::Infallible};
 
 use crate::core::Service;
@@ -13,7 +15,8 @@ impl IntoResponse for Infallible {
     }
 }
 
-type Handler = dyn Fn(Request) -> Response;
+// type Handler = dyn Fn(Request) -> Response;
+type Handler = dyn Fn(Request) -> Pin<Box<dyn Future<Output = Response>>>;
 #[derive(Default)]
 pub struct Router {
     routes: HashMap<(HttpMethod, String), Box<Handler>>,
@@ -24,14 +27,22 @@ impl Router {
     where
         S: Service + 'static,
     {
-        let handler: Box<Handler> = Box::new(move |req| match handler.call(req) {
-            Ok(resp) => resp,
-            Err(e) => e.into_response(),
+        let handler = Arc::new(handler);
+
+        let handler = Box::new(move |req| {
+            let handler = handler.clone();
+            Box::pin(async move {
+                match handler.call(req).await {
+                    Ok(r) => r,
+                    Err(e) => e.into_response(),
+                }
+            }) as Pin<Box<dyn Future<Output = Response>>>
         });
+
         self.routes.insert((method, route.to_owned()), handler);
     }
 
-    pub fn get<S: Service + 'static>(&mut self, route: &str, handler: S) {
+    pub fn get<S: Service + 'static + Send + Sync>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::GET, handler);
     }
 
@@ -51,13 +62,13 @@ impl Router {
         self.insert(route, HttpMethod::DELETE, handler);
     }
 
-    pub fn route(&self, request: Request) -> Response {
+    pub async fn route(&self, request: Request) -> Response {
         let key = (*request.method(), request.path().to_owned());
 
         let route = self.routes.get(&key);
 
         match route {
-            Some(handler) => handler(request),
+            Some(handler) => handler(request).await,
             None => Response::builder()
                 .status_code(HttpStatus::NotFound)
                 .to_response(),

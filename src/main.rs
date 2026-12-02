@@ -13,7 +13,7 @@ pub struct IndexService;
 impl Service for IndexService {
     type Error = Infallible;
 
-    fn call(
+    async fn call(
         &self,
         _req: http_server::http::Request,
     ) -> Result<http_server::http::Response, Self::Error> {
@@ -32,7 +32,7 @@ async fn main() {
     let mut router = Router::default();
 
     let svc = ServiceBuilder::new()
-        .layer(RateLimiter::new())
+        .layer(RateLimiter::new(2.0, 1.0))
         .service(IndexService);
 
     router.get("/", svc);

@@ -64,7 +64,7 @@ impl<'a> Server<'a> {
         // TODOS:
         // - Add middleware here
 
-        let response = self.router.route(request);
+        let response = self.router.route(request).await;
         Some(response)
     }
 

@@ -3,12 +3,12 @@ use crate::{
     router::IntoResponse,
 };
 
-pub trait Service {
+pub trait Service: Send + Sync {
     type Error: IntoResponse;
-    fn call(&self, req: Request) -> Result<Response, Self::Error>;
+    fn call(&self, req: Request) -> impl Future<Output = Result<Response, Self::Error>> + Send;
 }
 
-pub trait Middleware<S: Service> {
+pub trait Middleware<S: Service>: Send + Sync {
     type Error: IntoResponse;
-    fn call(&self, req: Request) -> Result<Response, Self::Error>;
+    fn call(&self, req: Request) -> impl Future<Output = Result<Response, Self::Error>> + Send;
 }
