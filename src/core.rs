@@ -3,11 +3,12 @@ use crate::{
     router::IntoResponse,
 };
 
-type ApiResult = Result<Response, Box<dyn IntoResponse + 'static>>;
+pub trait Service {
+    type Error: IntoResponse;
+    fn call(&self, req: Request) -> Result<Response, Self::Error>;
+}
 
-// Handler is simply middleware
-pub type Handler<E: IntoResponse + 'static> = fn(Request) -> Result<Response, E>;
-pub type Middleware<E: IntoResponse + 'static> = fn(Handler<E>) -> Handler<E>;
-
-// For shared Handlers/Middleware, Use Arc<Middleware>
-// For dynamic Handlers/Middleware, use Box<Handler>
+pub trait Middleware<S: Service> {
+    type Error: IntoResponse;
+    fn call(&self, req: Request) -> Result<Response, Self::Error>;
+}
