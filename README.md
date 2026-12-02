@@ -1,19 +1,25 @@
 # Http Server
-Basic HTTP Server implementation in Rust using tokio that can function as a minimal backend server
+Basic HTTP Server implementation in Rust using tokio that can function as a minimal backend server. Used Tokio
 
 # Scope
 ## MVP
 ### General
-- [ ] Implement basic CRUD operations 
+- [x] Implement basic CRUD operations 
+
+    You can already build a basic CRUD App with this on the backend side. Just install a SQL library and you're good to go :D
 - [x] Implement request and response parsing
 - [x] Implement basic HTTP Methods
 - [x] Implement basic HTTP routing
 ### Middleware 
 - [x] Global middleware for a router
-- [x] Rate Limiter
-- [ ] IP Blocker
+- [x] Rate Limiter (Metered)
 ### Services / Routes 
-- [ ] Service per route
+- [x] Service per route
+
+### Concurrency 
+- [x] Task per connection
+- [x] Add keep-alive loop
+
 ## Nice to Have
 ### General
 - [ ] Return basic HTML files
@@ -23,3 +29,5 @@ Basic HTTP Server implementation in Rust using tokio that can function as a mini
 - [ ] Dynamic routes
 ### Middleware 
 - [x] Per Route Middleware
+- [ ] Logger
+- [ ] IP Blocker

@@ -1,9 +1,6 @@
 use std::collections::HashMap;
 
-use tokio::{
-    io::{self, AsyncReadExt, BufReader},
-    net::TcpStream,
-};
+use tokio::io::{self, AsyncBufRead, AsyncReadExt};
 
 use crate::http::HttpParseError::{InvalidContentSize, MalformedRequestLine, UnknownMethod};
 
@@ -157,7 +154,6 @@ impl Response {
             "HTTP/1.1 {}\r\n\
             Content-Type: {}\r\n\
             Content-Length: {}\r\n\
-            Connection: close\r\n\
             \r\n{}",
             status_code,
             self.content_type.into_str(),
@@ -273,20 +269,18 @@ impl Request {
     }
 
     pub fn get_header(&self, key: &String) -> Option<&String> {
-        self.headers.get(key)
+        self.headers.get(&key.to_lowercase())
     }
 
-    pub async fn parse(
-        header: String,
-        reader: &mut BufReader<&mut TcpStream>,
-    ) -> Result<Self, HttpParseError> {
+    pub async fn parse<R>(header: String, reader: &mut R) -> Result<Self, HttpParseError>
+    where
+        R: AsyncBufRead + Unpin,
+    {
         let (http_request, header_string) =
             header.split_once("\r\n").ok_or(MalformedRequestLine)?;
 
         let (method, rest) = http_request.split_once(' ').ok_or(MalformedRequestLine)?;
         let (target, http_version) = rest.split_once(' ').ok_or(MalformedRequestLine)?;
-
-        println!("{header}");
 
         let (path, query) = match target.split_once("?") {
             Some((p, q)) => (

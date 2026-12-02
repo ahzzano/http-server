@@ -1,6 +1,9 @@
+use std::{sync::Arc, time::Duration};
+
 use tokio::{
-    io::{self, AsyncBufReadExt, AsyncWriteExt, BufReader},
-    net::{TcpListener, TcpStream},
+    io::{self, AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpListener,
+    sync::Semaphore,
 };
 
 use crate::{
@@ -10,10 +13,12 @@ use crate::{
 };
 pub struct ServerConfig {
     pub host: String,
+    pub max_connections: usize,
+    pub max_timeout: Duration,
 }
 
-pub struct Server<'a> {
-    config: &'a ServerConfig,
+pub struct Server {
+    config: ServerConfig,
     router: Router,
 }
 
@@ -29,47 +34,102 @@ impl From<io::Error> for ServerError {
     }
 }
 
-impl<'a> Server<'a> {
-    pub fn new(config: &'a ServerConfig, router: Router) -> Self {
+impl<'a> Server {
+    pub fn new(config: ServerConfig, router: Router) -> Self {
         Server { config, router }
     }
 
-    pub async fn run(&self) {
+    pub async fn run(self) -> Result<(), ServerError> {
         let host = &self.config.host;
-        let listener = TcpListener::bind(host).await.unwrap();
+        let listener = TcpListener::bind(host).await?;
+
+        let server = Arc::new(self);
+
+        let semaphore = Arc::new(Semaphore::new(server.config.max_connections));
 
         loop {
-            if let Ok((mut socket, _)) = listener.accept().await {
-                let data = self.read_sock(&mut socket).await;
+            let permit = Arc::clone(&semaphore).acquire_owned().await.unwrap();
+            let (socket, _) = match listener.accept().await {
+                Ok(a) => a,
+                Err(e) => {
+                    eprintln!("Accept Error {e:?}");
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    continue;
+                }
+            };
+            let _ = socket.set_nodelay(true);
 
-                let response = match data {
-                    Ok(request) => self.process(request).await,
-                    Err(e) => {
-                        println!("{e:?}");
-                        None
+            let server = server.clone();
+
+            tokio::spawn(async move {
+                let _permit = permit;
+                let mut socket = socket;
+
+                let (reader, mut writer) = socket.split();
+                let mut reader = BufReader::new(reader);
+                let idle = tokio::time::sleep(server.config.max_timeout);
+                tokio::pin!(idle);
+
+                'task: loop {
+                    let data = tokio::select! {
+                        r = server.read_sock(&mut reader) => r,
+                        _ = &mut idle => break 'task,
+                    };
+                    idle.as_mut()
+                        .reset(tokio::time::Instant::now() + server.config.max_timeout);
+
+                    let mut keep_alive = true;
+
+                    let response = match data {
+                        Ok(Some(req)) => {
+                            keep_alive = !req
+                                .get_header(&"Connection".to_string())
+                                .is_some_and(|v| v.eq_ignore_ascii_case("close"));
+
+                            server.process(req).await
+                        }
+                        Ok(None) => break 'task,
+                        Err(ServerError::IOError(e))
+                            if matches!(
+                                e.kind(),
+                                io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                            ) =>
+                        {
+                            break 'task;
+                        }
+                        Err(e) => {
+                            eprintln!("{e:?}");
+                            break 'task;
+                        }
+                    };
+
+                    if let Some(response) = response {
+                        let res = writer.write_all(response.as_bytes().as_slice()).await;
+                        if let Err(e) = res {
+                            println!("Error: {e:?}");
+                            break 'task;
+                        }
+                    } else {
+                        break 'task;
                     }
-                };
 
-                if let Some(response) = response {
-                    let res = socket.write_all(response.as_bytes().as_slice()).await;
-                    if let Err(e) = res {
-                        println!("Error: {e:?}");
+                    if !keep_alive {
+                        break 'task;
                     }
                 }
-            }
+            });
         }
     }
 
     pub async fn process(&self, request: Request) -> Option<Response> {
-        // TODOS:
-        // - Add middleware here
-
         let response = self.router.route(request).await;
         Some(response)
     }
 
-    pub async fn read_sock(&self, socket: &mut TcpStream) -> Result<Request, ServerError> {
-        let mut reader = BufReader::new(socket);
+    pub async fn read_sock<R>(&self, reader: &mut R) -> Result<Option<Request>, ServerError>
+    where
+        R: AsyncBufRead + Unpin,
+    {
         let mut header = Vec::new();
 
         loop {
@@ -77,6 +137,9 @@ impl<'a> Server<'a> {
             let bytes_read = reader.read_line(&mut line).await?;
 
             if bytes_read == 0 {
+                if header.is_empty() {
+                    return Ok(None);
+                }
                 break;
             }
 
@@ -87,11 +150,11 @@ impl<'a> Server<'a> {
             header.push(line);
         }
 
-        let request = Request::parse(header.join(""), &mut reader)
+        let request = Request::parse(header.join(""), reader)
             .await
             .map_err(ServerError::ParseError)?;
 
-        Ok(request)
+        Ok(Some(request))
     }
 
     pub async fn respond(&self) {}

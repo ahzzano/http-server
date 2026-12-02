@@ -15,8 +15,7 @@ impl IntoResponse for Infallible {
     }
 }
 
-// type Handler = dyn Fn(Request) -> Response;
-type Handler = dyn Fn(Request) -> Pin<Box<dyn Future<Output = Response>>>;
+type Handler = dyn Fn(Request) -> Pin<Box<dyn Future<Output = Response> + Send>> + Send + Sync;
 #[derive(Default)]
 pub struct Router {
     routes: HashMap<(HttpMethod, String), Box<Handler>>,
@@ -36,7 +35,7 @@ impl Router {
                     Ok(r) => r,
                     Err(e) => e.into_response(),
                 }
-            }) as Pin<Box<dyn Future<Output = Response>>>
+            }) as Pin<Box<dyn Future<Output = Response> + Send>>
         });
 
         self.routes.insert((method, route.to_owned()), handler);
