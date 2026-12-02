@@ -198,7 +198,7 @@ impl ResponseBuilder {
     pub fn to_response(self) -> Response {
         Response {
             status_code: self.status_code.unwrap_or(HttpStatus::Accepted),
-            body: self.body.unwrap_or(String::new()),
+            body: self.body.unwrap_or_default(),
             content_type: self
                 .content_type
                 .unwrap_or(ContentType::Text(TextType::Plain)),
@@ -206,7 +206,7 @@ impl ResponseBuilder {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
 pub enum HttpMethod {
     GET,
     POST,

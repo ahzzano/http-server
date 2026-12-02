@@ -1,7 +1,5 @@
 use std::convert::Infallible;
 
-use http_server::Server;
-use http_server::ServerConfig;
 use http_server::http::ApplicationType;
 use http_server::http::ContentType;
 use http_server::http::HttpStatus;
@@ -10,6 +8,8 @@ use http_server::http::Response;
 use http_server::http::TextType;
 use http_server::router::IntoResponse;
 use http_server::router::Router;
+use http_server::server::Server;
+use http_server::server::ServerConfig;
 use serde::Deserialize;
 
 #[derive(serde::Serialize, Deserialize, Debug)]
@@ -26,7 +26,7 @@ async fn main() {
 
     let mut router = Router::new();
     router.get("/", index);
-    router.get("/p1", point1);
+    router.get("/point", point1);
 
     let http_server = Server::new(&server_config, router);
 
@@ -56,7 +56,7 @@ impl IntoResponse for ApiError {
 
 fn point1(_request: Request) -> Result<Response, ApiError> {
     let point = Point { x: 1, y: 10 };
-    let json = serde_json::to_string(&point).map_err(|e| ApiError::JsonError(e))?;
+    let json = serde_json::to_string(&point).map_err(ApiError::JsonError)?;
     let response = Response::builder()
         .body(json)
         .status_code(HttpStatus::Ok)
