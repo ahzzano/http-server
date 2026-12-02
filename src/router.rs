@@ -1,6 +1,6 @@
 use std::{collections::HashMap, convert::Infallible};
 
-use crate::core::Handler;
+use crate::core::Service;
 use crate::http::{HttpMethod, HttpStatus, Request, Response};
 
 pub trait IntoResponse {
@@ -13,49 +13,41 @@ impl IntoResponse for Infallible {
     }
 }
 
-type CompleteHandler = dyn Fn(Request) -> Response;
+type Handler = dyn Fn(Request) -> Response;
 #[derive(Default)]
 pub struct Router {
-    routes: HashMap<(HttpMethod, String), Box<CompleteHandler>>,
+    routes: HashMap<(HttpMethod, String), Box<Handler>>,
 }
 
 impl Router {
-    pub fn new() -> Self {
-        Router {
-            routes: HashMap::new(),
-        }
-    }
-
-    fn insert<E: IntoResponse + 'static>(
-        &mut self,
-        route: &str,
-        method: HttpMethod,
-        handler: Handler<E>,
-    ) {
-        let handler: Box<CompleteHandler> = Box::new(move |req| match handler(req) {
+    fn insert<S>(&mut self, route: &str, method: HttpMethod, handler: S)
+    where
+        S: Service + 'static,
+    {
+        let handler: Box<Handler> = Box::new(move |req| match handler.call(req) {
             Ok(resp) => resp,
             Err(e) => e.into_response(),
         });
         self.routes.insert((method, route.to_owned()), handler);
     }
 
-    pub fn get<E: IntoResponse + 'static>(&mut self, route: &str, handler: Handler<E>) {
+    pub fn get<S: Service + 'static>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::GET, handler);
     }
 
-    pub fn patch<E: IntoResponse + 'static>(&mut self, route: &str, handler: Handler<E>) {
+    pub fn patch<S: Service + 'static>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::PATCH, handler);
     }
 
-    pub fn post<E: IntoResponse + 'static>(&mut self, route: &str, handler: Handler<E>) {
+    pub fn post<S: Service + 'static>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::POST, handler);
     }
 
-    pub fn put<E: IntoResponse + 'static>(&mut self, route: &str, handler: Handler<E>) {
+    pub fn put<S: Service + 'static>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::PUT, handler);
     }
 
-    pub fn delete<E: IntoResponse + 'static>(&mut self, route: &str, handler: Handler<E>) {
+    pub fn delete<S: Service + 'static>(&mut self, route: &str, handler: S) {
         self.insert(route, HttpMethod::DELETE, handler);
     }
 
